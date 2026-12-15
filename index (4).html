@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Trade Journal Analyzer</title>
+    <style>
+      :root{
+        --bg:#0a0d12; --panel:#12161d; --panel2:#171d27; --panel3:#1d2531;
+        --border:#242e3d; --border-soft:#1b2330;
+        --text:#e8edf4; --muted:#95a3b8; --faint:#67748a;
+        --green:#34c47c; --green-dim:#1d7a4c; --red:#f0564a; --red-dim:#a03428;
+        --accent:#e6b93e; --accent-ink:#161106; --blue:#5b9dff;
+        --mono:"SF Mono",ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;
+        --sans:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+      }
+      *{box-sizing:border-box}
+      html{scroll-behavior:smooth}
+      body{
+        margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+        font-size:16px;line-height:1.5;
+        padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      }
+      button,select,input[type="file"]{min-height:2.75rem}
+      a{color:var(--blue)}
+      .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+      h1{font-size:1.65rem;line-height:1.2;margin:0 0 6px;letter-spacing:-0.01em}
+      h2{font-size:1.15rem;margin:0 0 4px;letter-spacing:-0.005em}
+      h3{font-size:1rem;margin:0 0 4px}
+      .lede{color:var(--muted);max-width:72ch;margin:0 0 18px}
+      .privacy-chip{
+        display:inline-flex;align-items:center;gap:8px;background:var(--panel2);
+        border:1px solid var(--border);border-radius:999px;padding:6px 12px;
+        font-size:.85rem;color:var(--muted);margin-bottom:18px;
+      }
+      .privacy-chip strong{color:var(--green);font-weight:600}
+      .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:none}
+      section{margin-top:30px}
+      .section-head{margin-bottom:12px}
+      .section-head p{color:var(--muted);margin:0;max-width:78ch;font-size:.95rem}
+
+      /* Upload */
+      .upload-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}
+      @media (max-width:760px){.upload-grid{grid-template-columns:1fr}}
+      .dropzone{
+        border:1.5px dashed #35435a;border-radius:14px;background:var(--panel);
+        padding:26px 20px;text-align:center;transition:border-color .15s,background .15s;
+      }
+      .dropzone.drag{border-color:var(--accent);background:var(--panel2)}
+      .dropzone .big{font-size:1.05rem;font-weight:600;margin:0 0 4px}
+      .dropzone p{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+      .btn{
+        appearance:none;border:1px solid var(--border);background:var(--panel3);color:var(--text);
+        border-radius:10px;padding:10px 18px;font-size:.95rem;font-weight:600;cursor:pointer;
+        font-family:var(--sans);display:inline-flex;align-items:center;gap:8px;justify-content:center;
+      }
+      .btn:hover{border-color:#3a4a63}
+      .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+      .btn.primary:hover{background:#f0c654}
+      .btn.ghost{background:transparent}
+      .btn.small{padding:7px 12px;font-size:.88rem;min-height:2.4rem}
+      .side-panel{background:var(--panel);border:1px solid var(--border-soft);border-radius:14px;padding:18px}
+      .side-panel label{font-size:.85rem;color:var(--muted);display:block;margin-bottom:6px;font-weight:600}
+      select{
+        width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);
+        border-radius:10px;padding:9px 10px;font-size:.95rem;font-family:var(--sans);
+      }
+      .side-panel .note{font-size:.85rem;color:var(--muted);margin:12px 0 0}
+      .format-note{
+        margin-top:14px;background:var(--panel);border:1px solid var(--border-soft);
+        border-radius:14px;padding:16px 18px;font-size:.9rem;color:var(--muted);
+      }
+      .format-note code{
+        font-family:var(--mono);font-size:.82rem;color:var(--text);background:var(--panel2);
+        padding:2px 6px;border-radius:6px;overflow-wrap:break-word;
+      }
+      .format-note p{margin:0 0 8px}
+      .format-note p:last-child{margin-bottom:0}
+
+      .alert{border-radius:12px;padding:14px 16px;margin-top:14px;font-size:.94rem;display:none}
+      .alert.error{display:block;background:#2a1512;border:1px solid #5c2a20;color:#ffb4a8}
+      .alert.ok{display:block;background:#0f2318;border:1px solid #1d4d33;color:#a9e8c6}
+      .alert strong{color:inherit}
+      .detected{
+        display:none;margin-top:14px;background:var(--panel);border:1px solid var(--border-soft);
+        border-radius:14px;padding:14px 18px;font-size:.92rem;color:var(--muted);
+      }
+      .detected.show{display:block}
+      .detected b{color:var(--text)}
+      .detected .cols{font-family:var(--mono);font-size:.8rem;color:var(--faint);word-break:break-word}
+
+      .empty-state{
+        margin-top:30px;border:1px solid var(--border-soft);border-radius:14px;background:var(--panel);
+        padding:28px 22px;text-align:center;color:var(--muted);
+      }
+      .empty-state p{margin:0 auto 14px;max-width:56ch}
+      #results{display:none}
+      #results.show{display:block}
+
+      /* Stat cards */
+      .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+      .stat{
+        background:var(--panel);border:1px solid var(--border-soft);border-radius:12px;padding:14px 14px 12px;
+      }
+      .stat .label{font-size:.78rem;color:var(--faint);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+      .stat .value{font-family:var(--mono);font-size:1.35rem;font-weight:600;margin-top:3px}
+      .stat .sub{font-size:.82rem;color:var(--muted);margin-top:2px}
+      .pos{color:var(--green)} .neg{color:var(--red)}
+
+      .panel{background:var(--panel);border:1px solid var(--border-soft);border-radius:14px;padding:18px}
+      .panel + .panel{margin-top:14px}
+
+      /* Equity curve */
+      .equity-wrap{width:100%}
+      svg text{font-family:var(--mono)}
+
+      /* Calendar */
+      .month-block{margin-bottom:22px}
+      .month-block:last-child{margin-bottom:0}
+      .month-title{font-weight:700;font-size:1rem;margin:0 0 8px}
+      .cal-head,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+      .cal-head div{font-size:.75rem;color:var(--faint);text-align:center;font-weight:600;padding:2px 0}
+      .cal-cell{
+        border-radius:10px;min-height:86px;padding:7px 8px;background:var(--panel2);
+        border:1px solid var(--border-soft);display:flex;flex-direction:column;gap:1px;
+        text-align:left;font-family:var(--sans);color:var(--text);width:100%;
+      }
+      button.cal-cell{cursor:pointer;appearance:none}
+      button.cal-cell:hover{border-color:#3a4a63}
+      button.cal-cell.selected{outline:2px solid var(--accent);outline-offset:1px}
+      .cal-cell.blank{background:transparent;border-color:transparent}
+      .cal-cell.nodata{background:var(--panel);color:var(--faint)}
+      .cal-cell .dnum{font-size:.78rem;color:inherit;opacity:.75;font-weight:600}
+      .cal-cell .amt{font-family:var(--mono);font-weight:700;font-size:1rem;line-height:1.25}
+      .cal-cell .split{font-family:var(--mono);font-size:.66rem;line-height:1.45;opacity:.92}
+      .cal-cell .cnt{font-size:.7rem;opacity:.8;margin-top:auto}
+      @media (max-width:640px){
+        .cal-cell{min-height:74px;padding:5px 6px}
+        .cal-cell .amt{font-size:.82rem}
+        .cal-cell .split{display:none}
+        .cal-cell .cnt{font-size:.64rem}
+        .cal-grid,.cal-head{gap:4px}
+      }
+      .day-detail{margin-top:6px}
+      .day-detail:empty{display:none}
+      .dd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px}
+      .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-top:10px}
+      .legend span{display:inline-flex;align-items:center;gap:6px}
+      .swatch{width:12px;height:12px;border-radius:3px;display:inline-block}
+
+      /* Sessions */
+      .session-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+      .session-card{background:var(--panel);border:1px solid var(--border-soft);border-radius:14px;padding:16px 18px}
+      .session-card .s-name{font-weight:700;font-size:1rem}
+      .session-card .s-hours{font-size:.83rem;color:var(--faint);margin-bottom:10px}
+      .session-card .s-pnl{font-family:var(--mono);font-size:1.6rem;font-weight:700;line-height:1.15}
+      .session-card dl{margin:12px 0 0;display:grid;grid-template-columns:1fr auto;row-gap:5px;font-size:.9rem}
+      .session-card dt{color:var(--muted)}
+      .session-card dd{margin:0;font-family:var(--mono);text-align:right}
+      .share-bar{height:8px;border-radius:99px;background:var(--panel3);margin-top:12px;overflow:hidden}
+      .share-bar i{display:block;height:100%;border-radius:99px}
+
+      /* Leaks */
+      .leak-card{background:var(--panel);border:1px solid var(--border-soft);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+      .leak-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+      .leak-top h3{font-size:1.02rem}
+      .badge{font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
+      .badge.leak{background:#2a1512;color:#ff9d8f;border:1px solid #5c2a20}
+      .badge.ok{background:#0f2318;color:#8fe0b2;border:1px solid #1d4d33}
+      .badge.nodata{background:var(--panel3);color:var(--muted);border:1px solid var(--border)}
+      .leak-card p{margin:8px 0 0;color:var(--muted);font-size:.94rem}
+      .leak-card p strong{color:var(--text)}
+      .mini-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.88rem}
+      .mini-table th,.mini-table td{padding:6px 8px;text-align:right;border-top:1px solid var(--border-soft)}
+      .mini-table th{color:var(--faint);font-weight:600;border-top:none;text-align:right}
+      .mini-table th:first-child,.mini-table td:first-child{text-align:left}
+      .mini-table td{font-family:var(--mono)}
+      .mini-table td:first-child{font-family:var(--sans)}
+      .bar-row{display:grid;grid-template-columns:86px 1fr 92px;gap:10px;align-items:center;margin-top:7px;font-size:.86rem}
+      .bar-row .bar-lab{color:var(--muted)}
+      .bar-row .bar-val{font-family:var(--mono);text-align:right}
+      .bar-track{height:14px;background:var(--panel3);border-radius:5px;position:relative;overflow:hidden}
+      .bar-fill{position:absolute;top:0;bottom:0;border-radius:5px}
+
+      /* Trades table */
+      .table-scroll{overflow-x:auto;border:1px solid var(--border-soft);border-radius:14px;background:var(--panel)}
+      table.trades{border-collapse:collapse;width:100%;min-width:760px;font-size:.88rem}
+      table.trades th,table.trades td{padding:8px 12px;text-align:right;white-space:nowrap}
+      table.trades th{
+        color:var(--faint);font-weight:600;border-bottom:1px solid var(--border);cursor:pointer;
+        user-select:none;background:var(--panel);position:sticky;top:0;text-align:right;
+      }
+      table.trades th:first-child,table.trades td:first-child{text-align:left}
+      table.trades td{font-family:var(--mono);border-bottom:1px solid var(--border-soft)}
+      table.trades td.sym,table.trades td.side{font-family:var(--sans)}
+      table.trades tbody tr:last-child td{border-bottom:none}
+      .table-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+      .table-foot span{color:var(--muted);font-size:.88rem}
+
+      footer{margin-top:40px;border-top:1px solid var(--border-soft);padding-top:18px;color:var(--muted);font-size:.88rem}
+      footer p{margin:0 0 8px;max-width:85ch}
+      .tool-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Trade Journal Analyzer</h1>
+      <p class="lede">Drop in a CSV trade log from Tradovate or any broker and get the numbers most journals skip: win rate and expectancy, a day by day P&amp;L calendar split by session, and a leak report that flags size creep, revenge trades, overtrading, and the hours and days that cost you money.</p>
+      <div class="privacy-chip"><span class="dot"></span><span><strong>Private by design.</strong> Your file is parsed in this browser tab. Nothing is uploaded, stored, or sent anywhere.</span></div>
+
+      <div class="upload-grid">
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload a CSV trade log">
+          <p class="big">Drag and drop your trade log CSV</p>
+          <p>Tradovate performance or fills exports work, and so does any CSV with time, symbol, side, quantity, and price or P&amp;L columns.</p>
+          <button class="btn primary" id="pickBtn" type="button">Choose CSV file</button>
+          <input type="file" id="fileInput" accept=".csv,text/csv,text/plain" hidden />
+          <button class="btn" id="sampleBtn" type="button">Load sample data</button>
+          <p style="margin-top:12px;margin-bottom:0;font-size:.84rem">No log handy? The sample is a fake four week MNQ log with a few bad habits planted in it, so you can watch the leak report work.</p>
+        </div>
+        <div class="side-panel">
+          <label for="tzSelect">Timestamp timezone</label>
+          <select id="tzSelect">
+            <option value="America/New_York">Eastern (ET)</option>
+            <option value="America/Chicago" selected>Central (CT)</option>
+            <option value="America/Denver">Mountain (MT)</option>
+            <option value="America/Los_Angeles">Pacific (PT)</option>
+          </select>
+          <p class="note">Session times are read in this timezone. Pick the one your broker export uses. Tradovate exports are usually Central or Eastern depending on your platform settings.</p>
+          <p class="note">Sessions: <b style="color:var(--text)">New York</b> 9:30 AM to 6:00 PM, <b style="color:var(--text)">Night / Asia</b> 7:00 PM to 9:30 AM. The 6:00 to 7:00 PM hour lands in Other.</p>
+        </div>
+      </div>
+
+      <div class="format-note">
+        <p><strong style="color:var(--text)">Expected format.</strong> One header row, then one row per trade or per fill. Column names are matched loosely, so names like these all work:</p>
+        <p>Trade level: <code>Entry Time, Exit Time, Symbol, Side, Qty, Entry Price, Exit Price, P&amp;L</code></p>
+        <p>Tradovate performance export: <code>symbol, qty, buyPrice, sellPrice, pnl, boughtTimestamp, soldTimestamp</code> is read natively. Direction comes from which timestamp is earlier (bought first is a long, sold first is a short), and accounting format P&amp;L like <code>$(146.00)</code> counts as a loss.</p>
+        <p>Fill level: <code>Timestamp, Symbol, Side, Quantity, Price</code> (fills get paired into round trips automatically, first in first out, using standard futures point values)</p>
+      </div>
+
+      <div class="alert" id="alertBox" role="alert"></div>
+      <div class="detected" id="detectedBox"></div>
+
+      <div class="empty-state" id="emptyState">
+        <p>Your summary, calendar, session split, and leak report will appear here once a file is loaded. Start with the sample data if you want to see the whole report in one click.</p>
+        <button class="btn primary" id="sampleBtn2" type="button">Load sample data</button>
+      </div>
+
+      <div id="results">
+        <section aria-labelledby="summaryH">
+          <div class="section-head">
+            <h2 id="summaryH">Summary</h2>
+            <p id="summaryRange"></p>
+          </div>
+          <div class="stat-grid" id="statGrid"></div>
+          <div class="panel" style="margin-top:14px">
+            <h3>Equity curve</h3>
+            <p style="color:var(--muted);font-size:.88rem;margin:0 0 8px">Cumulative P&amp;L trade by trade, in the order trades closed.</p>
+            <div class="equity-wrap" id="equityWrap"></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="calH">
+          <div class="section-head">
+            <h2 id="calH">Daily P&amp;L calendar</h2>
+            <p>Each box is one trading day with its total P&amp;L. The small lines inside a box split that day into New York and Night / Asia sessions. Color intensity scales with the size of the day. Tap a day for its full breakdown.</p>
+          </div>
+          <div class="panel">
+            <div id="calendarWrap"></div>
+            <div class="legend">
+              <span><i class="swatch" style="background:rgba(52,196,124,.85)"></i> Winning day</span>
+              <span><i class="swatch" style="background:rgba(240,86,74,.85)"></i> Losing day</span>
+              <span>NY = New York session, Nt = Night / Asia session</span>
+            </div>
+            <div class="day-detail" id="dayDetail"></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="sessH">
+          <div class="section-head">
+            <h2 id="sessH">Session breakdown</h2>
+            <p>Trades are assigned to a session by entry time. Night / Asia trades taken after midnight belong to the session that started the prior evening at 7:00 PM.</p>
+          </div>
+          <div class="session-grid" id="sessionGrid"></div>
+        </section>
+
+        <section aria-labelledby="leakH">
+          <div class="section-head">
+            <h2 id="leakH">Leak report</h2>
+            <p>Behavior patterns ranked by dollar impact, biggest problem first. Each finding shows the numbers behind it. A check needs at least 5 trades in the smaller group it compares, otherwise it says so instead of guessing.</p>
+          </div>
+          <div id="leakWrap"></div>
+        </section>
+
+        <section aria-labelledby="tradesH">
+          <div class="section-head">
+            <h2 id="tradesH">Trades</h2>
+            <p>Every trade in the log after grouping. Split fills merged into one trade are marked in the symbol column, and scale-ins inside the same position are tagged. Click a column header to sort.</p>
+          </div>
+          <div class="table-scroll">
+            <table class="trades">
+              <thead><tr id="tradeHead"></tr></thead>
+              <tbody id="tradeBody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span id="tradeCountLabel"></span>
+            <button class="btn small" id="showMoreBtn" type="button">Show more trades</button>
+          </div>
+        </section>
+      </div>
+
+      <footer>
+        <p><strong style="color:var(--text)">How to read this.</strong> Analysis runs entirely on your device. Timestamps are interpreted in the timezone selected above. P&amp;L is taken as reported by your CSV when the file includes it; for fill level exports it is computed from paired fills using standard point values (MNQ $2, NQ $20, MES $5, ES $50, M2K $5, RTY $50, MYM $0.50, YM $5, MGC $10, GC $100, MCL $100, CL $1,000 per point, $1 for anything unrecognized). Session assignment uses entry time. Calendar day boxes use the entry date of each trade, so an overnight trade entered at 9:37 PM counts on the day it was entered, in the Night / Asia session. Split fills and double entries are merged into one trade when they share a symbol and direction and their entries land within 10 seconds of each other, or they share the same exit timestamp with overlapping hold; merged trades use quantity-weighted average prices and summed P&amp;L. Rows whose hold intervals overlap in the same symbol and direction are grouped as one position episode, and a later scale-in inside an episode stays visible in the trades table, tagged as a scale-in. This report is an educational summary of your own trading history, not financial advice.</p>
+        <p>Part of a small set of trading tools by Dylan Quick.</p>
+        <div class="tool-links">
+          <a class="btn small ghost" href="https://dylanquick.github.io/prop-eval-simulator/" target="_blank" rel="noopener">Prop Eval Simulator</a>
+          <a class="btn small ghost" href="https://dylanquick.github.io/position-size-calculator/" target="_blank" rel="noopener">Position Size Calculator</a>
+          <a class="btn small ghost" href="https://dylanquick.github.io/" target="_blank" rel="noopener">dylanquick.github.io</a>
+        </div>
+      </footer>
+    </div>
+
+<script>
+"use strict";
+/* ---------- utilities ---------- */
+var POINT_VALUES = { MNQ:2, NQ:20, MES:5, ES:50, M2K:5, RTY:50, MYM:0.5, YM:5, MGC:10, GC:100, MCL:100, CL:1000 };
+var state = { trades: [], rawText: null, isSample: false, sortKey: "exit", sortDir: 1, shown: 50, selectedDay: null, meta: null };
+
+function $(id){ return document.getElementById(id); }
+function fmtMoney(v, dec){
+  if (v === null || v === undefined || isNaN(v)) return "n/a";
+  var d = (dec === undefined) ? (Math.abs(v) >= 1000 || Math.abs(v) % 1 === 0 ? 0 : 2) : dec;
+  var s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  return (v < 0 ? "-$" : "$") + s;
+}
+function fmtSigned(v){
+  if (v === null || v === undefined || isNaN(v)) return "n/a";
+  return (v > 0 ? "+" : "") + fmtMoney(v);
+}
+function fmtPct(v){ return (v === null || isNaN(v)) ? "n/a" : (v * 100).toFixed(1) + "%"; }
+function cls(v){ return v > 0 ? "pos" : (v < 0 ? "neg" : ""); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function pad(n){ return (n < 10 ? "0" : "") + n; }
+function dateKey(d){ return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+function fmtDate(d){ return d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }); }
+function fmtDateShort(d){ return d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }); }
+function fmtTime(d){
+  var h = d.getUTCHours(), m = d.getUTCMinutes();
+  var ap = h >= 12 ? "PM" : "AM"; var hh = h % 12; if (hh === 0) hh = 12;
+  return hh + ":" + pad(m) + " " + ap;
+}
+function avg(a){ return a.length ? a.reduce(function(s,x){ return s + x; }, 0) / a.length : null; }
+function sum(a){ return a.reduce(function(s,x){ return s + x; }, 0); }
+
+/* ---------- CSV parsing ---------- */
+function parseCSV(text){
+  var rows = [], row = [], field = "", inQ = false, i, c;
+  text = text.replace(/^\uFEFF/, "");
+  for (i = 0; i < text.length; i++){
+    c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i + 1] === '"'){ field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === ","){ row.push(field); field = ""; }
+      else if (c === "\n"){ row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c === "\r"){ /* skip */ }
+      else field += c;
+    }
+  }
+  if (field.length || row.length){ row.push(field); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(x){ return String(x).trim() !== ""; }); });
+}
+
+function parseNumber(s){
+  if (s === null || s === undefined) return null;
+  var t = String(s).trim().replace(/[$,]/g, "");
+  if (t === "" || t === "-") return null;
+  var neg = false;
+  if (/^\(.*\)$/.test(t)){ neg = true; t = t.slice(1, -1); }
+  var v = parseFloat(t);
+  if (isNaN(v)) return null;
+  return neg ? -v : v;
+}
+
+/* Wall-clock handling: naive timestamps are read as wall time in the selected
+   timezone, stored internally as a UTC date holding those wall components, so
+   hour and date math is consistent everywhere below. Timestamps that carry a
+   real offset or Z are converted into the selected timezone first. */
+function parseDateTime(s, tz){
+  if (s === null || s === undefined) return null;
+  var t = String(s).trim();
+  if (!t) return null;
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(t) && /T/.test(t)){
+    var real = new Date(t);
+    if (isNaN(real.getTime())) return null;
+    var parts = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(real).forEach(function(p){ parts[p.type] = p.value; });
+    var hh = parseInt(parts.hour, 10); if (hh === 24) hh = 0;
+    return new Date(Date.UTC(parseInt(parts.year,10), parseInt(parts.month,10) - 1, parseInt(parts.day,10), hh, parseInt(parts.minute,10), parseInt(parts.second,10) || 0));
+  }
+  var m = t.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+  if (m){
+    var H = m[4] ? parseInt(m[4], 10) : 0;
+    if (m[7]){ var ap = m[7].toUpperCase(); if (ap === "PM" && H < 12) H += 12; if (ap === "AM" && H === 12) H = 0; }
+    return new Date(Date.UTC(parseInt(m[1],10), parseInt(m[2],10) - 1, parseInt(m[3],10), H, parseInt(m[5] || "0",10), parseInt(m[6] || "0",10)));
+  }
+  m = t.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/);
+  if (m){
+    var H2 = m[4] ? parseInt(m[4], 10) : 0;
+    if (m[7]){ var ap2 = m[7].toUpperCase(); if (ap2 === "PM" && H2 < 12) H2 += 12; if (ap2 === "AM" && H2 === 12) H2 = 0; }
+    return new Date(Date.UTC(parseInt(m[3],10), parseInt(m[1],10) - 1, parseInt(m[2],10), H2, parseInt(m[5] || "0",10), parseInt(m[6] || "0",10)));
+  }
+  var d = new Date(t);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function normHeader(h){ return String(h).toLowerCase().replace(/[^a-z0-9]/g, ""); }
+function findCol(headers, test){
+  for (var i = 0; i < headers.length; i++){ if (test(headers[i], i)) return i; }
+  return -1;
+}
+function symbolRoot(sym){
+  var s = String(sym || "").toUpperCase().replace(/[^A-Z]/g, "");
+  var roots = Object.keys(POINT_VALUES).sort(function(a,b){ return b.length - a.length; });
+  for (var i = 0; i < roots.length; i++){ if (s.indexOf(roots[i]) === 0) return roots[i]; }
+  return null;
+}
+function pointValue(sym){
+  var r = symbolRoot(sym);
+  return r ? POINT_VALUES[r] : 1;
+}
+function normSide(v){
+  var t = String(v || "").trim().toLowerCase();
+  if (/^(buy|b|long|l|bot|bought)/.test(t)) return "buy";
+  if (/^(sell|s|short|sold)/.test(t)) return "sell";
+  if (t.indexOf("buy") >= 0 || t.indexOf("long") >= 0) return "buy";
+  if (t.indexOf("sell") >= 0 || t.indexOf("short") >= 0) return "sell";
+  return null;
+}
+
+function groupTrades(input){
+  var legs = input.slice().sort(function(a,b){ return a.entry - b.entry || a.exit - b.exit; });
+  /* Position episodes: rows whose hold intervals overlap, same symbol and
+     direction, belong to one position episode. */
+  var epByKey = {}, episodes = [], epId = 0;
+  legs.forEach(function(t){
+    var key = t.symbol + "|" + t.side;
+    var cur = epByKey[key];
+    if (cur && t.entry < cur.maxExit){
+      cur.legs.push(t);
+      if (t.exit > cur.maxExit) cur.maxExit = t.exit;
+    } else {
+      cur = { id: ++epId, legs: [t], maxExit: t.exit };
+      epByKey[key] = cur;
+      episodes.push(cur);
+    }
+  });
+  /* Within an episode, merge legs that are really one trade: entries within
+     10 seconds of each other (split fills, double entries), or legs sharing
+     the same exit timestamp with overlapping hold. Later scale-ins stay as
+     their own trade inside the same episode. */
+  var out = [];
+  episodes.forEach(function(ep){
+    var clusters = [];
+    ep.legs.forEach(function(t){
+      var placed = null;
+      for (var i = 0; i < clusters.length; i++){
+        var c = clusters[i];
+        var nearEntry = c.entryTimes.some(function(et){ return Math.abs(t.entry - et) <= 10000; });
+        var sharedExit = !!c.exitTimes[t.exit.getTime()] && t.entry <= c.maxExit;
+        if (nearEntry || sharedExit){ placed = c; break; }
+      }
+      if (!placed){
+        placed = { legs: [], minEntry: t.entry, maxExit: t.exit, entryTimes: [], exitTimes: {} };
+        clusters.push(placed);
+      }
+      placed.legs.push(t);
+      placed.entryTimes.push(t.entry);
+      if (t.entry < placed.minEntry) placed.minEntry = t.entry;
+      if (t.exit > placed.maxExit) placed.maxExit = t.exit;
+      placed.exitTimes[t.exit.getTime()] = true;
+    });
+    clusters.sort(function(a,b){ return a.minEntry - b.minEntry; });
+    clusters.forEach(function(c, idx){
+      var qty = sum(c.legs.map(function(x){ return x.qty; }));
+      var anyEntryPx = c.legs.some(function(x){ return x.entryPrice !== null && x.entryPrice !== undefined; });
+      var anyExitPx = c.legs.some(function(x){ return x.exitPrice !== null && x.exitPrice !== undefined; });
+      var entryVWAP = qty ? sum(c.legs.map(function(x){ return (x.entryPrice || 0) * x.qty; })) / qty : null;
+      var exitVWAP = qty ? sum(c.legs.map(function(x){ return (x.exitPrice || 0) * x.qty; })) / qty : null;
+      out.push({
+        entry: c.minEntry, exit: c.maxExit,
+        symbol: c.legs[0].symbol, side: c.legs[0].side,
+        qty: qty,
+        entryPrice: anyEntryPx ? Math.round(entryVWAP * 100) / 100 : null,
+        exitPrice: anyExitPx ? Math.round(exitVWAP * 100) / 100 : null,
+        pnl: sum(c.legs.map(function(x){ return x.pnl; })),
+        legs: c.legs.length, episode: ep.id, isAdd: idx > 0
+      });
+    });
+  });
+  out.sort(function(a,b){ return a.entry - b.entry || a.exit - b.exit; });
+  return { trades: out, episodes: episodes.length };
+}
+function finishParse(trades, mode, rowCount, used, unknownSymbols){
+  var g = groupTrades(trades);
+  return { trades: g.trades, mode: mode, rows: rowCount, used: used, unknownSymbols: unknownSymbols || [], rawTrades: trades.length, episodes: g.episodes };
+}
+
+function parseTradeLog(text, tz){
+  var rows = parseCSV(text);
+  if (rows.length < 2) throw new Error("The file has fewer than two rows. It needs a header row plus at least one trade row.");
+  var headers = rows[0].map(normHeader);
+  var rawHeaders = rows[0];
+
+  /* Tradovate Performance.csv: direction comes from which timestamp is
+     earlier. Bought first means long, sold first means short (sold to open,
+     bought to cover). P&L uses accounting format, handled by parseNumber. */
+  var boughtTsCol = headers.indexOf("boughttimestamp");
+  var soldTsCol = headers.indexOf("soldtimestamp");
+  if (boughtTsCol >= 0 && soldTsCol >= 0){
+    var buyPriceColT = headers.indexOf("buyprice");
+    var sellPriceColT = headers.indexOf("sellprice");
+    var buyIdCol = headers.indexOf("buyfillid");
+    var sellIdCol = headers.indexOf("sellfillid");
+    var symC = findCol(headers, function(h){ return h.indexOf("symbol") >= 0 || h.indexOf("contract") >= 0; });
+    var qtyC = findCol(headers, function(h){ return h === "qty" || h === "quantity" || h === "contracts"; });
+    var pnlC = findCol(headers, function(h){ return h.indexOf("pnl") >= 0 || h === "pl" || h.indexOf("profit") >= 0; });
+    if (symC < 0 || qtyC < 0 || pnlC < 0)
+      throw new Error("This looks like a Tradovate performance export, but the symbol, qty, or pnl column is missing.");
+    var usedC = ["Symbol = " + rawHeaders[symC].trim(), "Quantity = " + rawHeaders[qtyC].trim(), "P&L = " + rawHeaders[pnlC].trim(), "Bought time = " + rawHeaders[boughtTsCol].trim(), "Sold time = " + rawHeaders[soldTsCol].trim()];
+    if (buyPriceColT >= 0) usedC.push("Buy price = " + rawHeaders[buyPriceColT].trim());
+    if (sellPriceColT >= 0) usedC.push("Sell price = " + rawHeaders[sellPriceColT].trim());
+    var tradesC = [];
+    for (var ci = 1; ci < rows.length; ci++){
+      var cr = rows[ci];
+      var cpnl = parseNumber(cr[pnlC]);
+      var bought = parseDateTime(cr[boughtTsCol], tz);
+      var sold = parseDateTime(cr[soldTsCol], tz);
+      if (cpnl === null || !bought || !sold) continue;
+      var isLong;
+      if (bought.getTime() !== sold.getTime()) isLong = bought < sold;
+      else {
+        var bid = buyIdCol >= 0 ? parseNumber(cr[buyIdCol]) : null;
+        var sid = sellIdCol >= 0 ? parseNumber(cr[sellIdCol]) : null;
+        isLong = (bid !== null && sid !== null) ? bid < sid : true;
+      }
+      var buyPx = buyPriceColT >= 0 ? parseNumber(cr[buyPriceColT]) : null;
+      var sellPx = sellPriceColT >= 0 ? parseNumber(cr[sellPriceColT]) : null;
+      tradesC.push({
+        entry: isLong ? bought : sold,
+        exit: isLong ? sold : bought,
+        symbol: String(cr[symC] || "").trim() || "Unknown",
+        side: isLong ? "Long" : "Short",
+        qty: Math.abs(parseNumber(cr[qtyC]) || 1),
+        entryPrice: isLong ? buyPx : sellPx,
+        exitPrice: isLong ? sellPx : buyPx,
+        pnl: cpnl
+      });
+    }
+    if (!tradesC.length) throw new Error("This looks like a Tradovate performance export, but no rows had a readable P&L and timestamps. Check that boughtTimestamp and soldTimestamp hold full dates and times.");
+    return finishParse(tradesC, "Tradovate performance export", rows.length - 1, usedC, []);
+  }
+
+  var pnlCol = findCol(headers, function(h){ return h.indexOf("pnl") >= 0 || h === "pl" || h.indexOf("profit") >= 0 || h.indexOf("realized") >= 0 || h.indexOf("netpnl") >= 0 || h === "gainloss" || h.indexOf("gain") >= 0; });
+  var entryTimeCol = findCol(headers, function(h){ return (h.indexOf("entry") >= 0 || h.indexOf("open") >= 0) && (h.indexOf("time") >= 0 || h.indexOf("date") >= 0); });
+  var exitTimeCol = findCol(headers, function(h){ return (h.indexOf("exit") >= 0 || h.indexOf("close") >= 0) && (h.indexOf("time") >= 0 || h.indexOf("date") >= 0); });
+  var timeCol = findCol(headers, function(h){ return h === "timestamp" || h === "datetime" || h === "date" || h === "time" || h.indexOf("timestamp") >= 0 || h === "filltime" || h === "tradedate" || h === "tradedatetime"; });
+  if (timeCol < 0 && entryTimeCol < 0 && exitTimeCol < 0) timeCol = findCol(headers, function(h){ return h.indexOf("date") >= 0 || h.indexOf("time") >= 0; });
+  var symbolCol = findCol(headers, function(h){ return h.indexOf("symbol") >= 0 || h.indexOf("contract") >= 0 || h.indexOf("instrument") >= 0 || h === "product" || h === "ticker" || h === "market"; });
+  var sideCol = findCol(headers, function(h){ return h === "side" || h === "action" || h === "direction" || h === "buysell" || h === "bs" || h === "type" || h.indexOf("side") >= 0; });
+  var qtyCol = findCol(headers, function(h){ return h === "qty" || h === "quantity" || h === "contracts" || h === "size" || h === "volume" || h === "qtyfilled" || h.indexOf("quantity") >= 0; });
+  var entryPriceCol = findCol(headers, function(h){ return (h.indexOf("entry") >= 0 || h.indexOf("open") >= 0) && h.indexOf("price") >= 0; });
+  var exitPriceCol = findCol(headers, function(h){ return (h.indexOf("exit") >= 0 || h.indexOf("close") >= 0) && h.indexOf("price") >= 0; });
+  var priceCol = findCol(headers, function(h){ return h === "price" || h === "fillprice" || h === "avgprice" || h === "averageprice" || h === "tradeprice"; });
+  if (priceCol < 0 && entryPriceCol < 0) priceCol = findCol(headers, function(h){ return h.indexOf("price") >= 0 && h.indexOf("format") < 0 && h.indexOf("tick") < 0; });
+
+  if (timeCol < 0 && entryTimeCol < 0 && exitTimeCol < 0)
+    throw new Error("No date or time column was found. The file needs a column named something like Timestamp, Date, Entry Time, or Exit Time.");
+  if (symbolCol < 0)
+    throw new Error("No symbol column was found. The file needs a column named something like Symbol, Contract, or Instrument.");
+
+  var used = [];
+  function note(idx, label){ if (idx >= 0) used.push(label + " = " + rawHeaders[idx].trim()); }
+  note(pnlCol, "P&L"); note(entryTimeCol, "Entry time"); note(exitTimeCol, "Exit time");
+  if (entryTimeCol < 0 && exitTimeCol < 0) note(timeCol, "Time");
+  note(symbolCol, "Symbol"); note(sideCol, "Side"); note(qtyCol, "Quantity");
+  note(entryPriceCol, "Entry price"); note(exitPriceCol, "Exit price");
+  if (entryPriceCol < 0 && exitPriceCol < 0) note(priceCol, "Price");
+
+  var dataRows = rows.slice(1);
+  var trades = [], i, r;
+
+  if (pnlCol >= 0){
+    /* Shape A: one row per completed trade, P&L reported. */
+    for (i = 0; i < dataRows.length; i++){
+      r = dataRows[i];
+      var pnl = parseNumber(r[pnlCol]);
+      if (pnl === null) continue;
+      var entry = entryTimeCol >= 0 ? parseDateTime(r[entryTimeCol], tz) : (timeCol >= 0 ? parseDateTime(r[timeCol], tz) : null);
+      var exit = exitTimeCol >= 0 ? parseDateTime(r[exitTimeCol], tz) : entry;
+      if (!entry && exit) entry = exit;
+      if (!entry) continue;
+      if (!exit) exit = entry;
+      var sideRaw = sideCol >= 0 ? normSide(r[sideCol]) : null;
+      trades.push({
+        entry: entry, exit: exit,
+        symbol: String(r[symbolCol] || "").trim() || "Unknown",
+        side: sideRaw === "sell" ? "Short" : "Long",
+        qty: qtyCol >= 0 ? (parseNumber(r[qtyCol]) || 1) : 1,
+        entryPrice: entryPriceCol >= 0 ? parseNumber(r[entryPriceCol]) : (priceCol >= 0 ? parseNumber(r[priceCol]) : null),
+        exitPrice: exitPriceCol >= 0 ? parseNumber(r[exitPriceCol]) : null,
+        pnl: pnl
+      });
+    }
+    if (!trades.length) throw new Error("A P&L column was found but no rows had a readable P&L value and timestamp. Check that P&L is numeric and the time column holds full dates.");
+    return finishParse(trades, "Trade level rows with reported P&L", dataRows.length, used, []);
+  }
+
+  /* Shape B: fill level rows, pair FIFO per symbol. */
+  if (sideCol < 0 || qtyCol < 0 || (priceCol < 0 && entryPriceCol < 0))
+    throw new Error("This file has no P&L column, so it was read as a fills export, but Side, Quantity, or Price columns could not be found. A fills export needs Timestamp, Symbol, Side, Quantity, and Price.");
+  var fills = [];
+  for (i = 0; i < dataRows.length; i++){
+    r = dataRows[i];
+    var t = timeCol >= 0 ? parseDateTime(r[timeCol], tz) : (entryTimeCol >= 0 ? parseDateTime(r[entryTimeCol], tz) : null);
+    var sd = normSide(r[sideCol]);
+    var q = parseNumber(r[qtyCol]);
+    var pr = priceCol >= 0 ? parseNumber(r[priceCol]) : parseNumber(r[entryPriceCol]);
+    if (!t || !sd || !q || pr === null) continue;
+    fills.push({ time: t, symbol: String(r[symbolCol] || "").trim() || "Unknown", side: sd, qty: Math.abs(q), price: pr });
+  }
+  if (!fills.length) throw new Error("No readable fills were found. Check that Side holds Buy or Sell values and that Quantity and Price are numeric.");
+  fills.sort(function(a,b){ return a.time - b.time; });
+  var books = {}, unknown = {};
+  fills.forEach(function(f){
+    var pv = pointValue(f.symbol);
+    if (!symbolRoot(f.symbol)) unknown[f.symbol] = true;
+    var book = books[f.symbol] || (books[f.symbol] = []);
+    var remaining = f.qty;
+    var dir = f.side === "buy" ? 1 : -1;
+    while (remaining > 0 && book.length && book[0].dir !== dir){
+      var lot = book[0];
+      var closed = Math.min(remaining, lot.qty);
+      var pnl = (f.price - lot.price) * lot.dir * closed * pv;
+      trades.push({
+        entry: lot.time, exit: f.time, symbol: f.symbol,
+        side: lot.dir > 0 ? "Long" : "Short", qty: closed,
+        entryPrice: lot.price, exitPrice: f.price, pnl: pnl
+      });
+      lot.qty -= closed; remaining -= closed;
+      if (lot.qty <= 0) book.shift();
+    }
+    if (remaining > 0) book.push({ dir: dir, qty: remaining, price: f.price, time: f.time });
+  });
+  if (!trades.length) throw new Error("The fills never closed a position, so there are no completed round trips to analyze. Include both the opening and closing fills in the export.");
+  return finishParse(trades, "Fill level rows paired into round trips (FIFO)", dataRows.length, used, Object.keys(unknown));
+}
+
+/* ---------- sessions ---------- */
+function sessionOf(d){
+  var mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+  if (mins >= 570 && mins < 1080) return "ny";
+  if (mins >= 1080 && mins < 1140) return "other";
+  return "night";
+}
+var SESSION_DEFS = [
+  { key: "ny", name: "New York", hours: "9:30 AM to 6:00 PM", color: "#5b9dff" },
+  { key: "night", name: "Night / Asia", hours: "7:00 PM to 9:30 AM next morning", color: "#b78bf7" },
+  { key: "other", name: "Other", hours: "6:00 to 7:00 PM gap", color: "#95a3b8" }
+];
+
+/* ---------- sample data ---------- */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function buildSampleCSV(){
+  var rnd = mulberry32(20261215);
+  function rr(a, b){ return a + rnd() * (b - a); }
+  function pick(arr){ return arr[Math.floor(rnd() * arr.length)]; }
+  var lines = ["Entry Time,Exit Time,Symbol,Side,Qty,Entry Price,Exit Price,P&L"];
+  var price = 25180;
+  var prevLoss = false, prevQty = 2, prevExit = null, sizeCreepDone = 0;
+  var day = new Date(Date.UTC(2026, 10, 16)); /* Mon Nov 16, 2026 */
+  function ts(d, h, m){ return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) + " " + pad(h) + ":" + pad(m) + ":00"; }
+  var daysAdded = 0;
+  while (daysAdded < 20){
+    var dow = day.getUTCDay();
+    if (dow !== 0 && dow !== 6){
+      daysAdded++;
+      var nTrades = 5 + Math.floor(rnd() * 4); /* 5 to 8 */
+      var tradeNo = 0;
+      var queue = [];
+      var morningN = 2 + Math.floor(rnd() * 2);
+      var i, h, m;
+      for (i = 0; i < morningN; i++) queue.push({ h: 9 + Math.floor(rnd() * 2), m: Math.floor(rr(32, 58)), kind: "morning" });
+      var aftN = 1 + Math.floor(rnd() * 3);
+      for (i = 0; i < aftN; i++) queue.push({ h: 13 + Math.floor(rnd() * 3), m: Math.floor(rr(0, 59)), kind: "afternoon" });
+      if (rnd() < 0.75) queue.push({ h: 20 + Math.floor(rnd() * 3), m: Math.floor(rr(0, 59)), kind: "night" });
+      if (rnd() < 0.45) queue.push({ h: 1 + Math.floor(rnd() * 3), m: Math.floor(rr(0, 59)), kind: "night" });
+      queue.sort(function(a,b){ return (a.h * 60 + a.m) - (b.h * 60 + b.m); });
+      while (queue.length > nTrades) queue.splice(Math.floor(rnd() * queue.length), 1);
+
+      queue.forEach(function(slot){
+        tradeNo++;
+        var qty = 2;
+        if (prevLoss && sizeCreepDone < 14){ qty = pick([3, 3, 4]); sizeCreepDone++; }
+        else if (prevLoss && rnd() < 0.4) qty = 3;
+        var winP;
+        if (slot.kind === "morning") winP = 0.60;
+        else if (slot.kind === "afternoon") winP = 0.36;
+        else winP = 0.54;
+        if (tradeNo >= 4) winP -= 0.14;
+        var win = rnd() < winP;
+        var pts = win ? rr(9, 30) : rr(8, 26);
+        var side = rnd() < 0.55 ? "Long" : "Short";
+        var dirSign = side === "Long" ? 1 : -1;
+        var pnl = (win ? pts : -pts) * qty * 2;
+        pnl = Math.round(pnl * 100) / 100;
+        price = Math.round((price + rr(-14, 14)) * 4) / 4;
+        var entryPrice = price;
+        var exitPrice = Math.round((entryPrice + dirSign * (pnl / (qty * 2))) * 4) / 4;
+        var holdMin = win ? Math.round(rr(10, 32)) : Math.round(rr(24, 58));
+        var exitTotal = slot.h * 60 + slot.m + holdMin;
+        var exitH = Math.floor(exitTotal / 60) % 24, exitM = exitTotal % 60;
+        lines.push(ts(day, slot.h, slot.m) + "," + ts(day, exitH, exitM) + ",MNQ," + side + "," + qty + "," + entryPrice.toFixed(2) + "," + exitPrice.toFixed(2) + "," + pnl.toFixed(2));
+        price = exitPrice;
+        prevLoss = !win; prevQty = qty;
+        prevExit = { h: exitH, m: exitM };
+        /* Planted revenge trade: quick re-entry after a loss, usually a loser, sized up. */
+        if (!win && rnd() < 0.55){
+          tradeNo++;
+          var rQty = pick([3, 4]);
+          var rWin = rnd() < 0.30;
+          var rPts = rWin ? rr(7, 16) : rr(9, 24);
+          var rPnl = Math.round((rWin ? rPts : -rPts) * rQty * 2 * 100) / 100;
+          var rSide = rnd() < 0.5 ? "Long" : "Short";
+          var rDir = rSide === "Long" ? 1 : -1;
+          var rEntryTotal = exitTotal + Math.floor(rr(1, 4));
+          var rHold = rWin ? Math.round(rr(6, 15)) : Math.round(rr(8, 22));
+          var rExitTotal = rEntryTotal + rHold;
+          var rEntryPrice = price;
+          var rExitPrice = Math.round((rEntryPrice + rDir * (rPnl / (rQty * 2))) * 4) / 4;
+          lines.push(ts(day, Math.floor(rEntryTotal / 60) % 24, rEntryTotal % 60) + "," + ts(day, Math.floor(rExitTotal / 60) % 24, rExitTotal % 60) + ",MNQ," + rSide + "," + rQty + "," + rEntryPrice.toFixed(2) + "," + rExitPrice.toFixed(2) + "," + rPnl.toFixed(2));
+          price = rExitPrice;
+          prevLoss = !rWin; prevQty = rQty;
+        }
+      });
+    }
+    day = new Date(day.getTime() + 86400000);
+  }
+  return lines.join("\n");
+}
+
+/* ---------- analysis ---------- */
+function basicStats(trades){
+  var pnls = trades.map(function(t){ return t.pnl; });
+  var wins = trades.filter(function(t){ return t.pnl > 0; });
+  var losses = trades.filter(function(t){ return t.pnl < 0; });
+  var grossWin = sum(wins.map(function(t){ return t.pnl; }));
+  var grossLoss = Math.abs(sum(losses.map(function(t){ return t.pnl; })));
+  return {
+    total: sum(pnls), n: trades.length,
+    winRate: trades.length ? wins.length / trades.length : null,
+    avgWin: wins.length ? grossWin / wins.length : null,
+    avgLoss: losses.length ? -grossLoss / losses.length : null,
+    pf: grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : null),
+    expectancy: trades.length ? sum(pnls) / trades.length : null
+  };
+}
+function groupBy(arr, fn){
+  var out = {};
+  arr.forEach(function(x){ var k = fn(x); (out[k] || (out[k] = [])).push(x); });
+  return out;
+}
+
+/* ---------- rendering: summary ---------- */
+function renderSummary(trades){
+  var s = basicStats(trades);
+  var sorted = trades.slice().sort(function(a,b){ return a.exit - b.exit; });
+  var daily = groupBy(trades, function(t){ return dateKey(t.entry); });
+  var dayList = Object.keys(daily).map(function(k){
+    return { key: k, pnl: sum(daily[k].map(function(t){ return t.pnl; })) };
+  }).sort(function(a,b){ return b.pnl - a.pnl; });
+  var bestDay = dayList[0], worstDay = dayList[dayList.length - 1];
+  var streak = 0, streakType = "";
+  for (var i = sorted.length - 1; i >= 0; i--){
+    var ty = sorted[i].pnl > 0 ? "W" : (sorted[i].pnl < 0 ? "L" : "");
+    if (!ty) break;
+    if (!streakType){ streakType = ty; streak = 1; }
+    else if (ty === streakType) streak++;
+    else break;
+  }
+  $("summaryRange").textContent = trades.length + " trades from " + fmtDate(sorted[0].entry) + " to " + fmtDate(sorted[sorted.length - 1].exit) + ", grouped by entry day in the selected timezone.";
+  var cards = [
+    { label: "Total P&L", value: fmtSigned(s.total), cls: cls(s.total), sub: s.n + " trades" },
+    { label: "Win rate", value: s.winRate === null ? "n/a" : (s.winRate * 100).toFixed(1) + "%", sub: Math.round(s.winRate * s.n) + " winners" },
+    { label: "Average win", value: s.avgWin === null ? "n/a" : fmtMoney(s.avgWin), cls: "pos", sub: "" },
+    { label: "Average loss", value: s.avgLoss === null ? "n/a" : fmtMoney(s.avgLoss), cls: "neg", sub: "" },
+    { label: "Profit factor", value: s.pf === null ? "n/a" : (s.pf === Infinity ? "No losses" : s.pf.toFixed(2)), sub: "gross wins / gross losses" },
+    { label: "Expectancy", value: fmtSigned(s.expectancy), cls: cls(s.expectancy), sub: "average per trade" },
+    { label: "Best day", value: fmtSigned(bestDay.pnl), cls: cls(bestDay.pnl), sub: fmtDate(new Date(bestDay.key + "T00:00:00Z")) },
+    { label: "Worst day", value: fmtSigned(worstDay.pnl), cls: cls(worstDay.pnl), sub: fmtDate(new Date(worstDay.key + "T00:00:00Z")) },
+    { label: "Current streak", value: streak ? streak + (streakType === "W" ? " wins" : " losses") : "n/a", cls: streakType === "W" ? "pos" : "neg", sub: "most recent trades" }
+  ];
+  $("statGrid").innerHTML = cards.map(function(c){
+    return '<div class="stat"><div class="label">' + c.label + '</div><div class="value ' + (c.cls || "") + '">' + c.value + '</div>' + (c.sub ? '<div class="sub">' + esc(c.sub) + '</div>' : "") + "</div>";
+  }).join("");
+  renderEquity(sorted);
+}
+
+function renderEquity(sorted){
+  var cum = 0, pts = [{ x: 0, y: 0 }];
+  sorted.forEach(function(t, i){ cum += t.pnl; pts.push({ x: i + 1, y: cum }); });
+  var minY = Math.min(0, Math.min.apply(null, pts.map(function(p){ return p.y; })));
+  var maxY = Math.max(0, Math.max.apply(null, pts.map(function(p){ return p.y; })));
+  if (maxY === minY){ maxY += 1; }
+  var W = 860, H = 240, PL = 74, PR = 14, PT = 14, PB = 26;
+  function X(x){ return PL + (x / Math.max(1, pts.length - 1)) * (W - PL - PR); }
+  function Y(y){ return PT + (1 - (y - minY) / (maxY - minY)) * (H - PT - PB); }
+  var line = pts.map(function(p, i){ return (i ? "L" : "M") + X(p.x).toFixed(1) + "," + Y(p.y).toFixed(1); }).join(" ");
+  var area = line + " L" + X(pts[pts.length - 1].x).toFixed(1) + "," + Y(Math.max(minY, Math.min(0, maxY))).toFixed(1) + " L" + X(0).toFixed(1) + "," + Y(Math.max(minY, Math.min(0, maxY))).toFixed(1) + " Z";
+  var endPos = cum >= 0;
+  var svg = '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Equity curve">' +
+    '<line x1="' + PL + '" y1="' + Y(0) + '" x2="' + (W - PR) + '" y2="' + Y(0) + '" stroke="#2c3646" stroke-width="1"/>' +
+    '<path d="' + area + '" fill="' + (endPos ? "rgba(52,196,124,.12)" : "rgba(240,86,74,.12)") + '"/>' +
+    '<path d="' + line + '" fill="none" stroke="' + (endPos ? "#34c47c" : "#f0564a") + '" stroke-width="2"/>' +
+    '<text x="' + (PL - 8) + '" y="' + (Y(maxY) + 4) + '" fill="#95a3b8" font-size="11" text-anchor="end">' + fmtMoney(maxY) + "</text>" +
+    '<text x="' + (PL - 8) + '" y="' + (Y(minY) + 4) + '" fill="#95a3b8" font-size="11" text-anchor="end">' + fmtMoney(minY) + "</text>" +
+    '<text x="' + PL + '" y="' + (H - 6) + '" fill="#67748a" font-size="11">' + fmtDateShort(sorted[0].entry) + "</text>" +
+    '<text x="' + (W - PR) + '" y="' + (H - 6) + '" fill="#67748a" font-size="11" text-anchor="end">' + fmtDateShort(sorted[sorted.length - 1].exit) + "  ·  " + fmtSigned(cum) + "</text>" +
+    "</svg>";
+  $("equityWrap").innerHTML = svg;
+}
+
+/* ---------- rendering: calendar ---------- */
+function renderCalendar(trades){
+  var daily = groupBy(trades, function(t){ return dateKey(t.entry); });
+  var keys = Object.keys(daily).sort();
+  var maxAbs = Math.max.apply(null, keys.map(function(k){ return Math.abs(sum(daily[k].map(function(t){ return t.pnl; }))); }).concat([1]));
+  var months = groupBy(keys, function(k){ return k.slice(0, 7); });
+  var html = "";
+  Object.keys(months).sort().forEach(function(mk){
+    var parts = mk.split("-");
+    var first = new Date(Date.UTC(parseInt(parts[0],10), parseInt(parts[1],10) - 1, 1));
+    var monthName = first.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
+    var daysInMonth = new Date(Date.UTC(parseInt(parts[0],10), parseInt(parts[1],10), 0)).getUTCDate();
+    var startDow = (first.getUTCDay() + 6) % 7; /* Monday = 0 */
+    html += '<div class="month-block"><p class="month-title">' + monthName + '</p><div class="cal-head"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div><div class="cal-grid">';
+    var i;
+    for (i = 0; i < startDow; i++) html += '<div class="cal-cell blank"></div>';
+    for (var d = 1; d <= daysInMonth; d++){
+      var key = mk + "-" + pad(d);
+      var dayTrades = daily[key];
+      if (!dayTrades){
+        html += '<div class="cal-cell nodata"><span class="dnum">' + d + "</span></div>";
+      } else {
+        var total = sum(dayTrades.map(function(t){ return t.pnl; }));
+        var wins = dayTrades.filter(function(t){ return t.pnl > 0; }).length;
+        var bySess = groupBy(dayTrades, function(t){ return sessionOf(t.entry); });
+        var ny = bySess.ny ? sum(bySess.ny.map(function(t){ return t.pnl; })) : null;
+        var nt = bySess.night ? sum(bySess.night.map(function(t){ return t.pnl; })) : null;
+        var alpha = 0.16 + 0.6 * (Math.abs(total) / maxAbs);
+        var bg = total > 0 ? "rgba(52,196,124," + alpha.toFixed(2) + ")" : (total < 0 ? "rgba(240,86,74," + alpha.toFixed(2) + ")" : "var(--panel2)");
+        var splitHtml = "";
+        if (ny !== null) splitHtml += '<span class="split">NY ' + fmtSigned(ny) + "</span>";
+        if (nt !== null) splitHtml += '<span class="split">Nt ' + fmtSigned(nt) + "</span>";
+        if (bySess.other) splitHtml += '<span class="split">Other ' + fmtSigned(sum(bySess.other.map(function(t){ return t.pnl; }))) + "</span>";
+        html += '<button type="button" class="cal-cell' + (state.selectedDay === key ? " selected" : "") + '" data-day="' + key + '" style="background:' + bg + '" aria-label="' + fmtDate(new Date(key + "T00:00:00Z")) + ", P and L " + fmtSigned(total) + '">' +
+          '<span class="dnum">' + d + '</span><span class="amt">' + fmtSigned(total) + "</span>" + splitHtml +
+          '<span class="cnt">' + dayTrades.length + " trades · " + Math.round(wins / dayTrades.length * 100) + "% won</span></button>";
+      }
+    }
+    html += "</div></div>";
+  });
+  $("calendarWrap").innerHTML = html;
+  var cells = $("calendarWrap").querySelectorAll("[data-day]");
+  for (var j = 0; j < cells.length; j++){
+    cells[j].addEventListener("click", function(){
+      var k = this.getAttribute("data-day");
+      state.selectedDay = state.selectedDay === k ? null : k;
+      renderCalendar(state.trades);
+      renderDayDetail();
+    });
+  }
+  renderDayDetail();
+}
+
+function renderDayDetail(){
+  var box = $("dayDetail");
+  if (!state.selectedDay){ box.innerHTML = ""; return; }
+  var dayTrades = state.trades.filter(function(t){ return dateKey(t.entry) === state.selectedDay; });
+  if (!dayTrades.length){ box.innerHTML = ""; return; }
+  var s = basicStats(dayTrades);
+  var bySess = groupBy(dayTrades, function(t){ return sessionOf(t.entry); });
+  var best = dayTrades.slice().sort(function(a,b){ return b.pnl - a.pnl; })[0];
+  var worst = dayTrades.slice().sort(function(a,b){ return a.pnl - b.pnl; })[0];
+  var sessLine = SESSION_DEFS.filter(function(sd){ return bySess[sd.key]; }).map(function(sd){
+    var ss = basicStats(bySess[sd.key]);
+    return sd.name + ": " + fmtSigned(ss.total) + " (" + ss.n + " trades)";
+  }).join("  ·  ");
+  box.innerHTML = '<div class="panel" style="background:var(--panel2)"><h3>' + fmtDate(new Date(state.selectedDay + "T00:00:00Z")) + '</h3>' +
+    '<div class="dd-grid">' +
+    '<div class="stat"><div class="label">Day P&amp;L</div><div class="value ' + cls(s.total) + '">' + fmtSigned(s.total) + "</div></div>" +
+    '<div class="stat"><div class="label">Trades</div><div class="value">' + s.n + "</div></div>" +
+    '<div class="stat"><div class="label">Win rate</div><div class="value">' + fmtPct(s.winRate) + "</div></div>" +
+    '<div class="stat"><div class="label">Best trade</div><div class="value pos">' + fmtSigned(best.pnl) + '</div><div class="sub">' + esc(best.symbol) + " " + fmtTime(best.entry) + "</div></div>" +
+    '<div class="stat"><div class="label">Worst trade</div><div class="value neg">' + fmtSigned(worst.pnl) + '</div><div class="sub">' + esc(worst.symbol) + " " + fmtTime(worst.entry) + "</div></div>" +
+    "</div>" +
+    '<p style="margin:12px 0 0;color:var(--muted);font-size:.9rem">By session: ' + esc(sessLine) + "</p></div>";
+}
+
+/* ---------- rendering: sessions ---------- */
+function renderSessions(trades){
+  var total = sum(trades.map(function(t){ return t.pnl; }));
+  var bySess = groupBy(trades, function(t){ return sessionOf(t.entry); });
+  $("sessionGrid").innerHTML = SESSION_DEFS.map(function(sd){
+    var list = bySess[sd.key] || [];
+    var s = basicStats(list);
+    var share = total !== 0 ? s.total / total : 0;
+    var sharePct = Math.max(0, Math.min(100, Math.abs(share) * 100));
+    var barColor = s.total >= 0 ? "var(--green)" : "var(--red)";
+    return '<div class="session-card"><div class="s-name">' + sd.name + '</div><div class="s-hours">' + sd.hours + " · by entry time</div>" +
+      '<div class="s-pnl ' + cls(s.total) + '">' + fmtSigned(s.total) + "</div>" +
+      "<dl>" +
+      "<dt>Trades</dt><dd>" + s.n + "</dd>" +
+      "<dt>Win rate</dt><dd>" + fmtPct(s.winRate) + "</dd>" +
+      "<dt>Expectancy</dt><dd>" + fmtSigned(s.expectancy) + "</dd>" +
+      "<dt>Share of total P&amp;L</dt><dd>" + (total !== 0 ? (share * 100).toFixed(0) + "%" : "n/a") + "</dd>" +
+      "</dl>" +
+      '<div class="share-bar"><i style="width:' + sharePct.toFixed(0) + "%;background:" + barColor + '"></i></div></div>';
+  }).join("");
+}
+
+/* ---------- leak detection ---------- */
+function bucketRow(label, list){
+  var s = basicStats(list);
+  return { label: label, n: s.n, pnl: s.total, winRate: s.winRate, avgQty: list.length ? avg(list.map(function(t){ return t.qty; })) : null };
+}
+function miniTable(rows, cols){
+  var head = cols.map(function(c){ return "<th>" + c + "</th>"; }).join("");
+  var body = rows.map(function(r){
+    return "<tr>" + r.map(function(cell, i){ return "<td>" + cell + "</td>"; }).join("") + "</tr>";
+  }).join("");
+  return '<table class="mini-table"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table>";
+}
+function barRows(items, maxAbs){
+  return items.map(function(it){
+    var w = Math.max(3, Math.abs(it.pnl) / maxAbs * 100);
+    var color = it.pnl >= 0 ? "var(--green)" : "var(--red)";
+    return '<div class="bar-row"><span class="bar-lab">' + esc(it.label) + '</span><span class="bar-track"><i class="bar-fill" style="left:0;width:' + w.toFixed(0) + "%;background:" + color + '"></i></span><span class="bar-val ' + cls(it.pnl) + '">' + fmtSigned(it.pnl) + "</span></div>";
+  }).join("");
+}
+
+function computeLeaks(trades){
+  var sorted = trades.slice().sort(function(a,b){ return a.entry - b.entry || a.exit - b.exit; });
+  var findings = [];
+  var i, t;
+
+  /* Size creep */
+  var afterLoss = [], afterWin = [];
+  for (i = 1; i < sorted.length; i++){
+    if (sorted[i - 1].pnl < 0) afterLoss.push(sorted[i]);
+    else if (sorted[i - 1].pnl > 0) afterWin.push(sorted[i]);
+  }
+  if (afterLoss.length >= 5 && afterWin.length >= 5){
+    var alAvg = avg(afterLoss.map(function(x){ return x.qty; }));
+    var awAvg = avg(afterWin.map(function(x){ return x.qty; }));
+    var alPnl = sum(afterLoss.map(function(x){ return x.pnl; }));
+    var creep = alAvg > awAvg * 1.1;
+    findings.push({
+      title: "Size creep after losses",
+      status: creep ? "leak" : "ok",
+      impact: creep ? Math.abs(Math.min(0, alPnl)) + (alAvg - awAvg) * 40 : 0,
+      body: "You average <strong>" + alAvg.toFixed(2) + " contracts</strong> on trades taken right after a loss, versus <strong>" + awAvg.toFixed(2) + "</strong> after a win. " +
+        (creep
+          ? "Those post-loss trades netted <strong>" + fmtSigned(alPnl) + "</strong> across " + afterLoss.length + " trades. Sizing up while tilted is the most expensive habit in most journals. Consider a hard rule: size stays flat or drops after a loss."
+          : "Your size stays roughly the same whether the last trade won or lost, which is what disciplined sizing looks like."),
+      table: miniTable([
+        ["After a loss", afterLoss.length, fmtSigned(alPnl), alAvg.toFixed(2)],
+        ["After a win", afterWin.length, fmtSigned(sum(afterWin.map(function(x){ return x.pnl; }))), awAvg.toFixed(2)]
+      ], ["Previous trade", "Trades", "P&L", "Avg contracts"])
+    });
+  } else {
+    findings.push({ title: "Size creep after losses", status: "nodata", impact: -1, body: "Not enough data yet. This check needs at least 5 trades after a loss and 5 after a win; it has " + afterLoss.length + " and " + afterWin.length + "." });
+  }
+
+  /* Revenge timing */
+  var revenge = [], normal = [];
+  for (i = 1; i < sorted.length; i++){
+    var gapMin = (sorted[i].entry - sorted[i - 1].exit) / 60000;
+    if (sorted[i - 1].pnl < 0 && gapMin >= 0 && gapMin <= 5) revenge.push(sorted[i]);
+    else normal.push(sorted[i]);
+  }
+  if (revenge.length >= 5){
+    var rPnl = sum(revenge.map(function(x){ return x.pnl; }));
+    var nPnl = sum(normal.map(function(x){ return x.pnl; }));
+    var rExp = rPnl / revenge.length, nExp = normal.length ? nPnl / normal.length : 0;
+    var isLeak = rExp < nExp;
+    findings.push({
+      title: "Revenge re-entries",
+      status: isLeak ? "leak" : "ok",
+      impact: isLeak ? Math.abs(Math.min(0, rPnl)) + Math.max(0, (nExp - rExp)) * revenge.length * 0.5 : 0,
+      body: "<strong>" + revenge.length + " trades</strong> started within 5 minutes of a losing trade closing. They netted <strong>" + fmtSigned(rPnl) + "</strong> (" + fmtSigned(rExp) + " per trade) versus <strong>" + fmtSigned(nExp) + "</strong> per trade for everything else. " +
+        (isLeak ? "The quick re-entry is costing you. A forced pause after a stop-out, even 15 minutes, is the standard fix." : "Your quick re-entries perform in line with the rest of your trading, so they look like planned setups rather than tilt."),
+      table: miniTable([
+        ["Within 5 min of a loss", revenge.length, fmtSigned(rPnl), fmtPct(basicStats(revenge).winRate)],
+        ["All other trades", normal.length, fmtSigned(nPnl), fmtPct(basicStats(normal).winRate)]
+      ], ["Bucket", "Trades", "P&L", "Win rate"])
+    });
+  } else {
+    findings.push({ title: "Revenge re-entries", status: "nodata", impact: -1, body: "Not enough data yet. Only " + revenge.length + " trades started within 5 minutes of a losing trade closing; this check needs at least 5." });
+  }
+
+  /* Overtrading */
+  var byDay = groupBy(sorted, function(x){ return dateKey(x.entry); });
+  var otBuckets = { "1st": [], "2nd": [], "3rd": [], "4th+": [] };
+  Object.keys(byDay).forEach(function(k){
+    var dayTrades = byDay[k].slice().sort(function(a,b){ return a.entry - b.entry; });
+    dayTrades.forEach(function(x, idx){
+      otBuckets[idx === 0 ? "1st" : idx === 1 ? "2nd" : idx === 2 ? "3rd" : "4th+"].push(x);
+    });
+  });
+  var ot4 = otBuckets["4th+"];
+  if (ot4.length >= 5){
+    var ot4Pnl = sum(ot4.map(function(x){ return x.pnl; }));
+    var early = otBuckets["1st"].concat(otBuckets["2nd"]);
+    var earlyExp = early.length ? sum(early.map(function(x){ return x.pnl; })) / early.length : 0;
+    var ot4Exp = ot4Pnl / ot4.length;
+    var otLeak = ot4Exp < earlyExp;
+    findings.push({
+      title: "Overtrading within the day",
+      status: otLeak ? "leak" : "ok",
+      impact: otLeak ? Math.abs(Math.min(0, ot4Pnl)) + Math.max(0, earlyExp - ot4Exp) * ot4.length * 0.5 : 0,
+      body: "Your 4th and later trades of a day netted <strong>" + fmtSigned(ot4Pnl) + "</strong> (" + fmtSigned(ot4Exp) + " per trade), versus <strong>" + fmtSigned(earlyExp) + "</strong> per trade on your first two. " +
+        (otLeak ? "The early trades are the edge; the late ones give it back. A daily trade cap or a stop after two losses is worth testing." : "Your later trades hold up fine, so your daily volume looks justified by the results."),
+      table: miniTable(["1st", "2nd", "3rd", "4th+"].map(function(k){
+        var s = basicStats(otBuckets[k]);
+        return [k + " trade of the day", s.n, fmtSigned(s.total), fmtPct(s.winRate)];
+      }), ["Position in day", "Trades", "P&L", "Win rate"])
+    });
+  } else {
+    findings.push({ title: "Overtrading within the day", status: "nodata", impact: -1, body: "Not enough data yet. Only " + ot4.length + " trades were a 4th or later trade in their day; this check needs at least 5." });
+  }
+
+  /* Time of day */
+  var byHour = groupBy(sorted, function(x){ return x.entry.getUTCHours(); });
+  var hourItems = Object.keys(byHour).map(function(h){
+    var list = byHour[h];
+    var hr = parseInt(h, 10);
+    var ap = hr >= 12 ? "PM" : "AM"; var hh = hr % 12; if (hh === 0) hh = 12;
+    return { label: hh + " " + ap, pnl: sum(list.map(function(x){ return x.pnl; })), n: list.length, winRate: basicStats(list).winRate };
+  }).sort(function(a,b){ return a.pnl - b.pnl; });
+  var worstHour = hourItems[0], bestHour = hourItems[hourItems.length - 1];
+  if (hourItems.length >= 2 && worstHour && worstHour.n >= 3){
+    var hMax = Math.max.apply(null, hourItems.map(function(x){ return Math.abs(x.pnl); }).concat([1]));
+    findings.push({
+      title: "Time of day",
+      status: worstHour.pnl < 0 ? "leak" : "ok",
+      impact: Math.abs(Math.min(0, worstHour.pnl)),
+      body: "Your worst hour is <strong>" + worstHour.label + "</strong> at <strong>" + fmtSigned(worstHour.pnl) + "</strong> over " + worstHour.n + " trades. Your best is <strong>" + bestHour.label + "</strong> at <strong>" + fmtSigned(bestHour.pnl) + "</strong> over " + bestHour.n + " trades. If the bad hour is the afternoon chop or the overnight drift, that is a session to trade smaller or not at all.",
+      chart: barRows(hourItems.slice().reverse(), hMax) +
+        '<p style="margin-top:8px;font-size:.84rem">Win rate by hour: ' + hourItems.slice().reverse().map(function(x){ return x.label + " " + fmtPct(x.winRate); }).join(" · ") + "</p>"
+    });
+  } else {
+    findings.push({ title: "Time of day", status: "nodata", impact: -1, body: "Not enough data yet. This check needs trades in at least two different hours, with at least 3 trades in the worst hour." });
+  }
+
+  /* Hold time */
+  var winsH = sorted.filter(function(x){ return x.pnl > 0 && x.exit > x.entry; });
+  var lossH = sorted.filter(function(x){ return x.pnl < 0 && x.exit > x.entry; });
+  if (winsH.length >= 5 && lossH.length >= 5){
+    var wHold = avg(winsH.map(function(x){ return (x.exit - x.entry) / 60000; }));
+    var lHold = avg(lossH.map(function(x){ return (x.exit - x.entry) / 60000; }));
+    var holdLeak = lHold > wHold * 1.25;
+    findings.push({
+      title: "Hold time: winners vs losers",
+      status: holdLeak ? "leak" : "ok",
+      impact: holdLeak ? Math.abs(sum(lossH.map(function(x){ return x.pnl; }))) * 0.25 : 0,
+      body: "Winners are held an average of <strong>" + wHold.toFixed(0) + " minutes</strong>; losers <strong>" + lHold.toFixed(0) + " minutes</strong>. " +
+        (holdLeak ? "Holding losers about " + (lHold / wHold).toFixed(1) + "x longer than winners is the classic pattern of hoping instead of exiting. Your stop placement, not your entries, may be the real problem." : "You cut losers at least as fast as you hold winners, which is the right shape."),
+      table: miniTable([
+        ["Winners", winsH.length, fmtSigned(sum(winsH.map(function(x){ return x.pnl; }))), wHold.toFixed(0) + " min"],
+        ["Losers", lossH.length, fmtSigned(sum(lossH.map(function(x){ return x.pnl; }))), lHold.toFixed(0) + " min"]
+      ], ["Bucket", "Trades", "P&L", "Avg hold"])
+    });
+  } else {
+    findings.push({ title: "Hold time: winners vs losers", status: "nodata", impact: -1, body: "Not enough data yet. This check needs entry and exit times with at least 5 winners and 5 losers; it found " + winsH.length + " winners and " + lossH.length + " losers with usable times." });
+  }
+
+  /* Day of week */
+  var dowNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var byDow = groupBy(sorted, function(x){ return x.entry.getUTCDay(); });
+  var dowItems = Object.keys(byDow).map(function(d){
+    var list = byDow[d];
+    return { label: dowNames[parseInt(d, 10)], pnl: sum(list.map(function(x){ return x.pnl; })), n: list.length, winRate: basicStats(list).winRate };
+  }).filter(function(x){ return x.n >= 3; }).sort(function(a,b){ return a.pnl - b.pnl; });
+  if (dowItems.length >= 2){
+    var dMax = Math.max.apply(null, dowItems.map(function(x){ return Math.abs(x.pnl); }).concat([1]));
+    var wDow = dowItems[0], bDow = dowItems[dowItems.length - 1];
+    findings.push({
+      title: "Day of week",
+      status: wDow.pnl < 0 ? "leak" : "ok",
+      impact: Math.abs(Math.min(0, wDow.pnl)) * 0.7,
+      body: "<strong>" + wDow.label + "</strong> is your worst day at <strong>" + fmtSigned(wDow.pnl) + "</strong> over " + wDow.n + " trades (" + fmtPct(wDow.winRate) + " win rate). <strong>" + bDow.label + "</strong> is your best at <strong>" + fmtSigned(bDow.pnl) + "</strong>. One bad weekday is often a schedule or mindset issue, like trading tired on Mondays or forcing trades on slow Fridays.",
+      chart: barRows(dowItems.slice().reverse(), dMax)
+    });
+  } else {
+    findings.push({ title: "Day of week", status: "nodata", impact: -1, body: "Not enough data yet. This check needs at least two weekdays with 3 or more trades each." });
+  }
+
+  /* After streaks */
+  var afterWW = [], afterLL = [];
+  var streakW = 0, streakL = 0;
+  for (i = 0; i < sorted.length; i++){
+    if (streakW >= 2) afterWW.push(sorted[i]);
+    if (streakL >= 2) afterLL.push(sorted[i]);
+    if (sorted[i].pnl > 0){ streakW++; streakL = 0; }
+    else if (sorted[i].pnl < 0){ streakL++; streakW = 0; }
+  }
+  if (afterWW.length >= 5 || afterLL.length >= 5){
+    var rows = [], impacts = 0, parts = [];
+    if (afterWW.length >= 5){
+      var wwS = basicStats(afterWW);
+      rows.push(["After 2+ straight wins", wwS.n, fmtSigned(wwS.total), fmtPct(wwS.winRate)]);
+      parts.push("after two or more straight wins, your next trades netted <strong>" + fmtSigned(wwS.total) + "</strong> (" + wwS.n + " trades)");
+      if (wwS.total < 0) impacts += Math.abs(wwS.total);
+    }
+    if (afterLL.length >= 5){
+      var llS = basicStats(afterLL);
+      rows.push(["After 2+ straight losses", llS.n, fmtSigned(llS.total), fmtPct(llS.winRate)]);
+      parts.push("after two or more straight losses, your next trades netted <strong>" + fmtSigned(llS.total) + "</strong> (" + llS.n + " trades)");
+      if (llS.total < 0) impacts += Math.abs(llS.total);
+    }
+    findings.push({
+      title: "Trading after streaks",
+      status: impacts > 0 ? "leak" : "ok",
+      impact: impacts,
+      body: "Streaks change behavior. In this log, " + parts.join(", and ") + ". " + (impacts > 0 ? "Trading worse right after a streak, win or loss, usually means emotion is sizing or selecting the trade. A short break at two in a row is a cheap experiment." : "Your results after streaks hold up, so streaks do not appear to change your decision quality."),
+      table: miniTable(rows, ["Situation", "Trades", "P&L", "Win rate"])
+    });
+  } else {
+    findings.push({ title: "Trading after streaks", status: "nodata", impact: -1, body: "Not enough data yet. This check needs at least 5 trades that followed two or more straight wins or two or more straight losses." });
+  }
+
+  findings.sort(function(a,b){ return b.impact - a.impact; });
+  return findings;
+}
+
+function renderLeaks(trades){
+  var findings = computeLeaks(trades);
+  $("leakWrap").innerHTML = findings.map(function(f){
+    var badge = f.status === "leak" ? '<span class="badge leak">Leak</span>' : (f.status === "ok" ? '<span class="badge ok">Looks fine</span>' : '<span class="badge nodata">Not enough data</span>');
+    return '<div class="leak-card"><div class="leak-top"><h3>' + esc(f.title) + "</h3>" + badge + "</div><p>" + f.body + "</p>" + (f.table || "") + (f.chart || "") + "</div>";
+  }).join("");
+}
+
+/* ---------- trades table ---------- */
+var TRADE_COLS = [
+  { key: "entry", label: "Entry" }, { key: "exit", label: "Exit" }, { key: "symbol", label: "Symbol" },
+  { key: "side", label: "Side" }, { key: "qty", label: "Qty" }, { key: "entryPrice", label: "Entry px" },
+  { key: "exitPrice", label: "Exit px" }, { key: "hold", label: "Hold" }, { key: "session", label: "Session" }, { key: "pnl", label: "P&L" }
+];
+function renderTrades(){
+  $("tradeHead").innerHTML = TRADE_COLS.map(function(c){
+    var arrow = state.sortKey === c.key ? (state.sortDir === 1 ? " ▲" : " ▼") : "";
+    return '<th data-key="' + c.key + '">' + c.label + arrow + "</th>";
+  }).join("");
+  var ths = $("tradeHead").querySelectorAll("th");
+  for (var i = 0; i < ths.length; i++){
+    ths[i].addEventListener("click", function(){
+      var k = this.getAttribute("data-key");
+      if (state.sortKey === k) state.sortDir *= -1; else { state.sortKey = k; state.sortDir = 1; }
+      renderTrades();
+    });
+  }
+  var rows = state.trades.slice();
+  var key = state.sortKey;
+  rows.sort(function(a, b){
+    var va, vb;
+    if (key === "hold"){ va = a.exit - a.entry; vb = b.exit - b.entry; }
+    else if (key === "session"){ va = sessionOf(a.entry); vb = sessionOf(b.entry); }
+    else { va = a[key]; vb = b[key]; }
+    if (va === null || va === undefined) va = -Infinity;
+    if (vb === null || vb === undefined) vb = -Infinity;
+    if (va < vb) return -1 * state.sortDir;
+    if (va > vb) return 1 * state.sortDir;
+    return 0;
+  });
+  var shownRows = rows.slice(0, state.shown);
+  $("tradeBody").innerHTML = shownRows.map(function(t){
+    var holdMin = Math.round((t.exit - t.entry) / 60000);
+    var sessName = sessionOf(t.entry) === "ny" ? "New York" : (sessionOf(t.entry) === "night" ? "Night / Asia" : "Other");
+    var tags = "";
+    if (t.legs && t.legs > 1) tags += ' <span style="color:var(--faint);font-size:.75rem">(' + t.legs + " fills merged)</span>";
+    if (t.isAdd) tags += ' <span style="color:var(--accent);font-size:.75rem">scale-in</span>';
+    return "<tr><td>" + fmtDateShort(t.entry) + " " + fmtTime(t.entry) + "</td><td>" + fmtDateShort(t.exit) + " " + fmtTime(t.exit) + '</td><td class="sym">' + esc(t.symbol) + tags + '</td><td class="side">' + t.side + "</td><td>" + t.qty + "</td><td>" +
+      (t.entryPrice === null ? "n/a" : t.entryPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + "</td><td>" +
+      (t.exitPrice === null || t.exitPrice === undefined ? "n/a" : t.exitPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + "</td><td>" +
+      (holdMin > 0 ? holdMin + "m" : "n/a") + '</td><td class="side">' + sessName + '</td><td class="' + cls(t.pnl) + '">' + fmtSigned(t.pnl) + "</td></tr>";
+  }).join("");
+  $("tradeCountLabel").textContent = "Showing " + shownRows.length + " of " + rows.length + " trades";
+  $("showMoreBtn").style.display = rows.length > state.shown ? "" : "none";
+}
+
+/* ---------- top level flow ---------- */
+function showAlert(html, kind){
+  var box = $("alertBox");
+  if (!html){ box.className = "alert"; box.innerHTML = ""; return; }
+  box.className = "alert " + kind;
+  box.innerHTML = html;
+}
+function analyze(text, isSample){
+  var tz = $("tzSelect").value;
+  try {
+    var result = parseTradeLog(text, tz);
+    state.trades = result.trades.slice().sort(function(a,b){ return a.entry - b.entry; });
+    state.rawText = text; state.isSample = isSample; state.shown = 50; state.selectedDay = null; state.meta = result;
+    showAlert("", "");
+    var sorted = state.trades;
+    var range = fmtDate(sorted[0].entry) + " to " + fmtDate(sorted[sorted.length - 1].exit);
+    var html = "<b>" + result.rows + " rows</b> parsed · <b>" + result.trades.length + " trades</b> after grouping" +
+      (result.rawTrades && result.rawTrades !== result.trades.length ? " (merged from " + result.rawTrades + " round trips)" : "") +
+      " · <b>" + (result.episodes || 1) + " position episodes</b> · " + esc(range) + " · Mode: " + esc(result.mode) + (isSample ? " · Sample data" : "") +
+      '<br><span class="cols">Columns used: ' + esc(result.used.join(" · ")) + "</span>";
+    if (result.unknownSymbols && result.unknownSymbols.length){
+      html += '<br>Heads up: no standard point value for ' + esc(result.unknownSymbols.join(", ")) + ", so those were valued at $1 per point. Check the P&L on those trades.";
+    }
+    if (result.mode.indexOf("Fill") === 0){
+      var openNote = "";
+      html += "<br>P&L was computed from fills using standard futures point values. Any position still open at the end of the file is not counted.";
+    }
+    $("detectedBox").innerHTML = html;
+    $("detectedBox").classList.add("show");
+    $("emptyState").style.display = "none";
+    $("results").classList.add("show");
+    renderSummary(state.trades);
+    renderCalendar(state.trades);
+    renderSessions(state.trades);
+    renderLeaks(state.trades);
+    renderTrades();
+  } catch (err) {
+    $("detectedBox").classList.remove("show");
+    showAlert("<strong>That file could not be read.</strong> " + esc(err.message) + " See the expected format note above the upload box, or load the sample data to see a file shape that works.", "error");
+  }
+}
+
+function loadSample(){
+  analyze(buildSampleCSV(), true);
+  showAlert("<strong>Sample data loaded.</strong> A fake four week MNQ log with planted habits: size creep after losses, revenge re-entries, weak afternoons, and too many trades per day. Scroll to the leak report to see them caught.", "ok");
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- wiring ---------- */
+var dropzone = $("dropzone"), fileInput = $("fileInput");
+$("pickBtn").addEventListener("click", function(e){ e.stopPropagation(); fileInput.click(); });
+dropzone.addEventListener("click", function(){ fileInput.click(); });
+dropzone.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click(); } });
+fileInput.addEventListener("change", function(){
+  if (fileInput.files && fileInput.files[0]) readFile(fileInput.files[0]);
+  fileInput.value = "";
+});
+["dragenter", "dragover"].forEach(function(ev){ dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.add("drag"); }); });
+["dragleave", "drop"].forEach(function(ev){ dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.remove("drag"); }); });
+dropzone.addEventListener("drop", function(e){
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) readFile(f);
+});
+function readFile(f){
+  var reader = new FileReader();
+  reader.onload = function(){ analyze(String(reader.result || ""), false); };
+  reader.onerror = function(){ showAlert("<strong>The file could not be opened.</strong> Try again, or export a fresh CSV from your broker.", "error"); };
+  reader.readAsText(f);
+}
+$("sampleBtn").addEventListener("click", function(e){ e.stopPropagation(); loadSample(); });
+$("sampleBtn2").addEventListener("click", loadSample);
+$("showMoreBtn").addEventListener("click", function(){ state.shown += 50; renderTrades(); });
+$("tzSelect").addEventListener("change", function(){
+  if (state.rawText) analyze(state.rawText, state.isSample);
+});
+</script>
+  </body>
+</html>
